@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | SmartClass{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Classroom overview</h1>
+        <p>Monitor your classroom environment in real time.</p>
+    </div>
+
+    <span class="device-status" id="deviceStatus">
+        Connecting...
+    </span>
+</section>
+
+<section class="dashboard">
+
+    <article class="sensor-card">
+        <h2>Temperature</h2>
+        <p class="sensor-value" id="temperature">-- °C</p>
+        <span class="sensor-status" id="temperature-status">--</span>
+        <p class="sensor-info">Target: 19–23 °C</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Humidity</h2>
+        <p class="sensor-value" id="humidity">-- %</p>
+        <span class="sensor-status" id="humidity-status">--</span>
+        <p class="sensor-info">Target: 40–60 %</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Atmospheric pressure</h2>
+        <p class="sensor-value" id="pressure">-- hPa</p>
+        <p class="sensor-info">Atmospheric measurement</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Comfort score</h2>
+        <p class="sensor-value" id="comfort">--/100</p>
+        <span class="sensor-status" id="comfort-status">--</span>
+        <p class="sensor-info">Classroom comfort indicator</p>
+    </article>
+
+</section>
+
+<section class="charts">
+
+    <article class="chart-card">
+        <h2>Temperature history</h2>
+        <p>Temperature evolution over time</p>
+
+        <div class="chart-container">
+            <canvas id="temperatureChart"></canvas>
+        </div>
+    </article>
+
+    <article class="chart-card">
+        <h2>Humidity history</h2>
+        <p>Humidity evolution over time</p>
+
+        <div class="chart-container">
+            <canvas id="humidityChart"></canvas>
+        </div>
+    </article>
+
+</section>
+
+<section class="recommendations">
+    <h2>Recommendations</h2>
+
+    <p id="temperature-recommendation"></p>
+    <p id="humidity-recommendation"></p>
+</section>
+
+{% endblock %}

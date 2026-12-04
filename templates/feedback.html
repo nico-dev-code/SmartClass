@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Feedback | SmartClass{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Student feedback</h1>
+        <p>Help us improve your classroom environment.</p>
+    </div>
+</section>
+
+<section class="feedback-card">
+
+    <h2>How do you feel in this classroom?</h2>
+
+    <p>Select the option that best describes your comfort.</p>
+
+    <div class="feedback-options">
+
+        <button class="feedback-option" data-vote="cold">
+            <span class="feedback-emoji">🥶</span>
+            <span>Too cold</span>
+        </button>
+
+        <button class="feedback-option" data-vote="comfortable">
+            <span class="feedback-emoji">😊</span>
+            <span>Comfortable</span>
+        </button>
+
+        <button class="feedback-option" data-vote="hot">
+            <span class="feedback-emoji">🥵</span>
+            <span>Too hot</span>
+        </button>
+
+    </div>
+
+    <button id="submitFeedback" class="submit-feedback" disabled>
+        Submit feedback
+    </button>
+
+    <p id="feedbackMessage" role="status"></p>
+
+</section>
+
+<section class="feedback-statistics">
+
+    <article class="sensor-card">
+        <h2>Total responses</h2>
+        <p class="sensor-value" id="totalResponses">0</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Student satisfaction</h2>
+        <p class="sensor-value" id="satisfaction">--</p>
+    </article>
+
+</section>
+
+<section class="chart-card feedback-results">
+
+    <h2>Feedback distribution</h2>
+    <p>Classroom comfort according to students.</p>
+
+    <div class="feedback-chart-container">
+        <canvas id="feedbackChart"></canvas>
+    </div>
+
+</section>
+
+{% endblock %}

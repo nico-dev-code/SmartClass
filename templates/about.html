@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}About | SmartClass{% endblock %}
+
+{% block content %}
+
+<section class="about-hero">
+
+    <h1>SmartClass</h1>
+
+    <h2>Better classrooms, better learning.</h2>
+
+    <p>
+        An intelligent environmental monitoring system
+        designed for educational buildings.
+    </p>
+
+</section>
+
+<section class="about-grid">
+
+    <article class="about-card">
+
+        <h2>The problem</h2>
+
+        <p>
+            Students and teachers spend several hours a day
+            in classrooms where environmental conditions
+            are not always comfortable.
+        </p>
+
+        <p>
+            Excessive heat, cold or humidity can affect
+            students' well-being and concentration.
+        </p>
+
+    </article>
+
+    <article class="about-card">
+
+        <h2>Our solution</h2>
+
+        <p>
+            SmartClass is a connected monitoring system
+            that collects environmental data in real time.
+        </p>
+
+        <p>
+            Our platform analyses these measurements and
+            provides recommendations to improve classroom
+            comfort.
+        </p>
+
+    </article>
+
+</section>
+
+<section class="about-card technology-card">
+
+    <h2>Our technology</h2>
+
+    <div class="technology-content">
+
+        <img
+            src="{{ url_for('static', filename='images/raspberry-pi.png') }}"
+            alt="Raspberry Pi with Sense HAT"
+            class="technology-image"
+        >
+
+        <div class="technology-description">
+
+            <h3>Raspberry Pi & Sense HAT</h3>
+
+            <p>
+                The Sense HAT allows us to measure temperature,
+                humidity and atmospheric pressure.
+            </p>
+
+            <p>
+                The Raspberry Pi processes the data and
+                hosts our web application.
+            </p>
+
+            <div class="technology-tags">
+
+                <span>Python</span>
+                <span>Flask</span>
+                <span>SQLite</span>
+                <span>HTML</span>
+                <span>CSS</span>
+                <span>JavaScript</span>
+                <span>Chart.js</span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+<section class="about-objectives">
+
+    <h2>Our objectives</h2>
+
+    <div class="objectives-grid">
+
+        <article class="about-card">
+
+            <span class="objective-icon">🎓</span>
+
+            <h3>Student comfort</h3>
+
+            <p>
+                Improve classroom conditions and
+                support student well-being.
+            </p>
+
+        </article>
+
+        <article class="about-card">
+
+            <span class="objective-icon">🌱</span>
+
+            <h3>Sustainability</h3>
+
+            <p>
+                Encourage more responsible energy
+                consumption in educational buildings.
+            </p>
+
+        </article>
+
+        <article class="about-card">
+
+            <span class="objective-icon">📊</span>
+
+            <h3>Data analysis</h3>
+
+            <p>
+                Compare environmental measurements
+                with student feedback.
+            </p>
+
+        </article>
+
+    </div>
+
+</section>
+
+<section class="about-card team-card">
+
+    <h2>Meet the team</h2>
+
+    <p>
+        We are Computer Science students at IUT Lyon 1.
+    </p>
+
+    <p>
+        SmartClass is a four-week project developed
+        as part of our English course.
+    </p>
+
+    <div class="team-members">
+
+        <article class="team-member">
+            <div class="team-avatar">01</div>
+            <h3>Member 1</h3>
+        </article>
+
+        <article class="team-member">
+            <div class="team-avatar">02</div>
+            <h3>Member 2</h3>
+        </article>
+
+        <article class="team-member">
+            <div class="team-avatar">03</div>
+            <h3>Member 3</h3>
+        </article>
+
+    </div>
+
+    <span class="project-year">
+        Academic year 2026–2027
+    </span>
+
+</section>
+
+{% endblock %}

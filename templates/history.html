@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}History | SmartClass{% endblock %}
+
+{% block content %}
+
+<section class="page-heading">
+    <div>
+        <h1>Measurement history</h1>
+        <p>Explore and analyse past classroom measurements.</p>
+    </div>
+</section>
+
+<section class="history-toolbar">
+
+    <div class="history-filters">
+
+        <button class="filter-button active" data-period="1">
+            Today
+        </button>
+
+        <button class="filter-button" data-period="7">
+            Last 7 days
+        </button>
+
+        <button class="filter-button" data-period="30">
+            Last 30 days
+        </button>
+
+    </div>
+
+    <button class="export-button" id="exportCSV">
+        Export CSV
+    </button>
+
+</section>
+
+<section class="dashboard">
+
+    <article class="sensor-card">
+        <h2>Average temperature</h2>
+        <p class="sensor-value" id="averageTemperature">-- °C</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Minimum temperature</h2>
+        <p class="sensor-value" id="minTemperature">-- °C</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Maximum temperature</h2>
+        <p class="sensor-value" id="maxTemperature">-- °C</p>
+    </article>
+
+    <article class="sensor-card">
+        <h2>Average humidity</h2>
+        <p class="sensor-value" id="averageHumidity">-- %</p>
+    </article>
+
+</section>
+
+<section class="history-card">
+
+    <h2>Recorded measurements</h2>
+
+    <div class="table-container">
+
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Temperature</th>
+                    <th>Humidity</th>
+                    <th>Pressure</th>
+                    <th>Comfort score</th>
+                </tr>
+            </thead>
+
+            <tbody id="historyBody">
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="history-count" id="historyCount"></p>
+
+</section>
+
+{% endblock %}
