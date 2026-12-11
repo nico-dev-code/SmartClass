@@ -1,11 +1,9 @@
 import random
+import os
 
-
-# =========================
-# CONFIGURATION
-# =========================
-
-SIMULATION_MODE = True
+SIMULATION_MODE = os.getenv(
+    "SIMULATION_MODE", "true"
+).lower() == "true"
 
 sense = None
 
