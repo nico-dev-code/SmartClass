@@ -1,100 +1,201 @@
+from flask import Flask, render_template, jsonify, request
 
-import time
-import json
-from urllib.request import urlopen
-from urllib.error import URLError
+from threading import Thread
+from time import sleep
 
-from sense_hat import SenseHat
+from database import (
+    init_database,
+    save_measurement,
+    get_latest_measurement,
+    get_measurements,
+    save_feedback,
+    get_feedback_statistics
+)
 
-sense = SenseHat()
-
-API_URL = "http://127.0.0.1:5000"
-
-current_screen = 0
-
-def get_api_data(endpoint):
-    try:
-        with urlopen(API_URL + endpoint, timeout=3) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except (URLError, TimeoutError, ValueError):
-        return None
+from sensors import (
+    get_sensor_data,
+    SIMULATION_MODE
+)
 
 
-def show_screen():
-    global current_screen
+app = Flask(__name__)
 
-    if current_screen == 4:
-        data = get_api_data("/api/feedback")
+init_database()
 
-        if data is None:
-            sense.show_message("NO DATA")
-            return
-
-        message = f"OK:{data['comfortable']} HOT:{data['hot']} COLD:{data['cold']}"
-
-    else:
-        data = get_api_data("/api/sensors")
-
-        if data is None:
-            sense.show_message("NO DATA")
-            return
-
-        if current_screen == 0:
-            message = f"T:{data['temperature']:.1f}C"
-
-        elif current_screen == 1:
-            message = f"H:{data['humidity']:.0f}%"
-
-        elif current_screen == 2:
-            message = f"P:{data['pressure']:.0f}hPa"
-
-        else:
-            message = f"SCORE:{data['comfort']}" 
-
-    sense.show_message(message, scroll_speed=0.08)
+MEASUREMENT_INTERVAL = 5
 
 
-def main():
-    global current_screen
+# =========================
+# AUTOMATIC DATA COLLECTION
+# =========================
 
-    sense.clear()
-    sense.show_message("SMARTCLASS")
-
-    show_screen()
-
-    last_update = time.time()
+def collect_measurements():
 
     while True:
-        events = sense.stick.get_events()
 
-        for event in events:
-            if event.action != "pressed":
-                continue
+        try:
 
-            if event.direction == "right":
-                current_screen = (current_screen + 1) % 5
-                show_screen()
-                last_update = time.time()
+            data = get_sensor_data()
 
-            elif event.direction == "left":
-                current_screen = (current_screen - 1) % 5
-                show_screen()
-                last_update = time.time()
+            save_measurement(
+                data["temperature"],
+                data["humidity"],
+                data["pressure"],
+                data["comfort"]
+            )
 
-            elif event.direction == "middle":
-                current_screen = 0
-                show_screen()
-                last_update = time.time()
+        except Exception as error:
 
-        if time.time() - last_update >= 5:
-            show_screen()
-            last_update = time.time()
+            app.logger.error(
+                "Sensor collection error: %s", error
+            )
 
-        time.sleep(0.1)
+        sleep(MEASUREMENT_INTERVAL)
 
+
+# =========================
+# WEB PAGES
+# =========================
+
+@app.route("/")
+def index():
+
+    return render_template("index.html")
+
+
+@app.route("/history")
+def history():
+
+    return render_template("history.html")
+
+
+@app.route("/feedback")
+def feedback():
+
+    return render_template("feedback.html")
+
+
+@app.route("/about")
+def about():
+
+    return render_template("about.html")
+
+
+# =========================
+# SENSORS API
+# =========================
+
+@app.route("/api/sensors", methods=["GET"])
+def api_sensors():
+
+    measurement = get_latest_measurement()
+
+    if measurement is None:
+
+        return jsonify({
+            "error": "No measurement available"
+        }), 503
+
+    measurement["simulation"] = SIMULATION_MODE
+
+    return jsonify(measurement)
+
+
+# =========================
+# HISTORY API
+# =========================
+
+@app.route("/api/history", methods=["GET"])
+def api_history():
+
+    days = request.args.get(
+        "days",
+        default=1,
+        type=int
+    )
+
+    if days not in (1, 7, 30):
+
+        return jsonify({
+            "error": "Invalid period"
+        }), 400
+
+    measurements = get_measurements(days)
+
+    return jsonify(measurements)
+
+
+# =========================
+# FEEDBACK API
+# =========================
+
+@app.route("/api/feedback", methods=["GET"])
+def api_feedback():
+
+    statistics = get_feedback_statistics()
+
+    total = sum(statistics.values())
+
+    satisfaction = 0
+
+    if total > 0:
+
+        satisfaction = round(
+            statistics["comfortable"] / total * 100
+        )
+
+    return jsonify({
+        "cold": statistics["cold"],
+        "comfortable": statistics["comfortable"],
+        "hot": statistics["hot"],
+        "total": total,
+        "satisfaction": satisfaction
+    })
+
+
+@app.route("/api/feedback", methods=["POST"])
+def api_submit_feedback():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+
+        return jsonify({
+            "error": "Invalid request"
+        }), 400
+
+    vote = data.get("vote")
+
+    if vote not in ("cold", "comfortable", "hot"):
+
+        return jsonify({
+            "error": "Invalid vote"
+        }), 400
+
+    save_feedback(vote)
+
+    return jsonify({
+        "success": True,
+        "message": "Thank you for your feedback!"
+    }), 201
+
+
+# =========================
+# APPLICATION START
+# =========================
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        sense.clear()
+
+    collector = Thread(
+        target=collect_measurements,
+        daemon=True
+    )
+
+    collector.start()
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False,
+        use_reloader=False
+    )

@@ -2,7 +2,7 @@
 import time
 import json
 from urllib.request import urlopen
-from urllib.error import URLError
+from urllib.error import URLError, HTTPError
 
 from sense_hat import SenseHat
 
@@ -11,11 +11,21 @@ sense = SenseHat()
 API_URL = "http://127.0.0.1:5000"
 
 current_screen = 0
-last_update = 0
-last_data = None
-last_data_update = 0
-last_animation = 0
-animation_index = 0
+
+last_sensor_data = None
+last_feedback_data = None
+
+last_sensor_update = 0
+last_feedback_update = 0
+
+sensor_connected = False
+feedback_connected = False
+
+pressure_index = 0
+feedback_index = 0
+
+last_pressure_animation = 0
+last_feedback_animation = 0
 
 BLACK = (0, 0, 0)
 ORANGE = (255, 120, 20)
@@ -26,7 +36,6 @@ YELLOW = (255, 200, 0)
 RED = (255, 0, 0)
 WHITE = (255, 255, 255)
 
-# Chiffres dessinés sur 3 colonnes et 5 lignes
 DIGITS = {
     "0": ["111", "101", "101", "101", "111"],
     "1": ["010", "110", "010", "010", "111"],
@@ -41,24 +50,88 @@ DIGITS = {
 }
 
 
+HAPPY = [
+    "00000000",
+    "01100110",
+    "01100110",
+    "00000000",
+    "10000001",
+    "01000010",
+    "00111100",
+    "00000000"
+]
+
+NEUTRAL = [
+    "00000000",
+    "01100110",
+    "01100110",
+    "00000000",
+    "00000000",
+    "01111110",
+    "00000000",
+    "00000000"
+]
+
+SAD = [
+    "00000000",
+    "01100110",
+    "01100110",
+    "00000000",
+    "00111100",
+    "01000010",
+    "10000001",
+    "00000000"
+]
+
+
 def get_api_data(endpoint):
     try:
         with urlopen(API_URL + endpoint, timeout=2) as response:
             return json.loads(response.read().decode("utf-8"))
-    except (URLError, TimeoutError, ValueError):
+    except (URLError, HTTPError, TimeoutError, ValueError, OSError):
         return None
 
 
+def update_sensor_data():
+    global last_sensor_data, last_sensor_update, sensor_connected
+
+    if time.time() - last_sensor_update >= 5:
+        data = get_api_data("/api/sensors")
+
+        if data is not None:
+            last_sensor_data = data
+            sensor_connected = True
+        else:
+            sensor_connected = False
+
+        last_sensor_update = time.time()
+
+    return last_sensor_data
+
+
+def update_feedback_data():
+    global last_feedback_data, last_feedback_update, feedback_connected
+
+    if time.time() - last_feedback_update >= 5:
+        data = get_api_data("/api/feedback")
+
+        if data is not None:
+            last_feedback_data = data
+            feedback_connected = True
+        else:
+            feedback_connected = False
+
+        last_feedback_update = time.time()
+
+    return last_feedback_data
+
+
 def draw_number(value, color):
-    """Affiche jusqu'à deux chiffres au centre de la matrice."""
-
-    text = str(int(round(value)))[:2].zfill(2)
-
+    text = str(int(round(float(value))))[-2:].zfill(2)
     pixels = [BLACK] * 64
 
     for digit_index, digit in enumerate(text):
         pattern = DIGITS.get(digit, DIGITS["0"])
-
         start_x = 1 + digit_index * 4
         start_y = 1
 
@@ -67,42 +140,59 @@ def draw_number(value, color):
                 if pixel == "1":
                     px = start_x + x
                     py = start_y + y
-                    pixels[py * 8 + px] = color
+
+                    if px < 8 and py < 8:
+                        pixels[py * 8 + px] = color
 
     sense.set_pixels(pixels)
 
 
-def get_sensor_data():
-    global last_data, last_data_update
+def draw_smiley(pattern, color):
+    pixels = []
 
-    if time.time() - last_data_update >= 5:
-        data = get_api_data("/api/sensors")
+    for line in pattern:
+        for pixel in line:
+            pixels.append(color if pixel == "1" else BLACK)
 
-        if data is not None:
-            last_data = data
-            last_data_update = time.time()
+    sense.set_pixels(pixels)
 
-    return last_data
+
+def draw_comfort(value):
+    score = float(value)
+
+    if score >= 70:
+        draw_smiley(HAPPY, GREEN)
+    elif score >= 40:
+        draw_smiley(NEUTRAL, YELLOW)
+    else:
+        draw_smiley(SAD, RED)
 
 
 def draw_page_indicator():
-    """Affiche la page actuelle sur la dernière ligne."""
-
     pixels = sense.get_pixels()
 
     for x in range(5):
         pixels[56 + x] = WHITE if x == current_screen else (50, 50, 50)
 
+    connected = sensor_connected
+
+    if current_screen == 4:
+        connected = feedback_connected
+
+    pixels[63] = GREEN if connected else RED
+
     sense.set_pixels(pixels)
 
 
 def show_screen():
-    global animation_index, last_animation
+    global pressure_index, feedback_index
+    global last_pressure_animation, last_feedback_animation
 
-    data = get_sensor_data()
+    data = update_sensor_data()
 
     if data is None:
-        sense.clear(RED)
+        sense.clear(BLACK)
+        draw_page_indicator()
         return
 
     if current_screen == 0:
@@ -112,24 +202,24 @@ def show_screen():
         draw_number(data["humidity"], BLUE)
 
     elif current_screen == 2:
-        # La pression est affichée par groupes de deux chiffres.
-        pressure = int(round(data["pressure"]))
+        pressure = int(round(float(data["pressure"])))
         parts = [pressure // 100, pressure % 100]
 
-        if time.time() - last_animation >= 2:
-            animation_index = (animation_index + 1) % 2
-            last_animation = time.time()
+        if time.time() - last_pressure_animation >= 2:
+            pressure_index = (pressure_index + 1) % 2
+            last_pressure_animation = time.time()
 
-        draw_number(parts[animation_index], PURPLE)
+        draw_number(parts[pressure_index], PURPLE)
 
     elif current_screen == 3:
-        draw_number(data["comfort"], GREEN)
+        draw_comfort(data["comfort"])
 
     elif current_screen == 4:
-        feedback = get_api_data("/api/feedback")
+        feedback = update_feedback_data()
 
         if feedback is None:
-            sense.clear(RED)
+            sense.clear(BLACK)
+            draw_page_indicator()
             return
 
         categories = [
@@ -138,21 +228,23 @@ def show_screen():
             ("cold", BLUE)
         ]
 
-        if time.time() - last_animation >= 2:
-            animation_index = (animation_index + 1) % 3
-            last_animation = time.time()
+        if time.time() - last_feedback_animation >= 2:
+            feedback_index = (feedback_index + 1) % 3
+            last_feedback_animation = time.time()
 
-        category, color = categories[animation_index]
-        draw_number(feedback[category], color)
+        category, color = categories[feedback_index]
+        draw_number(feedback.get(category, 0), color)
 
     draw_page_indicator()
 
 
 def main():
-    global current_screen, last_update
+    global current_screen
 
     sense.clear()
     show_screen()
+
+    last_refresh = time.time()
 
     while True:
         events = sense.stick.get_events()
@@ -164,21 +256,21 @@ def main():
             if event.direction == "right":
                 current_screen = (current_screen + 1) % 5
                 show_screen()
-                last_update = time.time()
+                last_refresh = time.time()
 
             elif event.direction == "left":
                 current_screen = (current_screen - 1) % 5
                 show_screen()
-                last_update = time.time()
+                last_refresh = time.time()
 
             elif event.direction == "middle":
                 current_screen = 0
                 show_screen()
-                last_update = time.time()
+                last_refresh = time.time()
 
-        if time.time() - last_update >= 5:
+        if time.time() - last_refresh >= 1:
             show_screen()
-            last_update = time.time()
+            last_refresh = time.time()
 
         time.sleep(0.1)
 
