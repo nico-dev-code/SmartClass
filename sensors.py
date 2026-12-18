@@ -63,29 +63,6 @@ def get_real_data():
     return temperature, humidity, pressure
 
 
-# =========================
-# LED MATRIX
-# =========================
-
-def update_leds(comfort):
-
-    if SIMULATION_MODE:
-        return
-
-    if comfort >= 80:
-
-        color = (0, 255, 0)
-
-    elif comfort >= 50:
-
-        color = (255, 165, 0)
-
-    else:
-
-        color = (255, 0, 0)
-
-    sense.clear(color)
-
 
 # =========================
 # SENSOR DATA
@@ -103,7 +80,6 @@ def get_sensor_data():
 
     comfort = calculate_comfort(temperature, humidity)
 
-    update_leds(comfort)
 
     return {
         "temperature": temperature,

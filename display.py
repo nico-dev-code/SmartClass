@@ -10,8 +10,27 @@ sense = SenseHat()
 
 API_URL = "http://127.0.0.1:5000"
 
+UPDATE_INTERVAL = 5
+
+# Couleurs
+BLACK = (0, 0, 0)
+ORANGE = (255, 120, 20)
+BLUE = (30, 120, 255)
+PURPLE = (180, 60, 255)
+GREEN = (30, 220, 80)
+YELLOW = (255, 200, 0)
+RED = (255, 0, 0)
+WHITE = (255, 255, 255)
+GREY = (40, 40, 40)
+
+# Navigation
 current_screen = 0
 
+# Sous-pages manuelles
+pressure_index = 0
+feedback_index = 0
+
+# Données
 last_sensor_data = None
 last_feedback_data = None
 
@@ -21,21 +40,7 @@ last_feedback_update = 0
 sensor_connected = False
 feedback_connected = False
 
-pressure_index = 0
-feedback_index = 0
-
-last_pressure_animation = 0
-last_feedback_animation = 0
-
-BLACK = (0, 0, 0)
-ORANGE = (255, 120, 20)
-BLUE = (30, 120, 255)
-PURPLE = (180, 60, 255)
-GREEN = (30, 220, 80)
-YELLOW = (255, 200, 0)
-RED = (255, 0, 0)
-WHITE = (255, 255, 255)
-
+# Chiffres 3x5
 DIGITS = {
     "0": ["111", "101", "101", "101", "111"],
     "1": ["010", "110", "010", "010", "111"],
@@ -46,9 +51,18 @@ DIGITS = {
     "6": ["111", "100", "111", "101", "111"],
     "7": ["111", "001", "001", "001", "001"],
     "8": ["111", "101", "111", "101", "111"],
-    "9": ["111", "101", "111", "001", "111"]
+    "9": ["111", "101", "111", "001", "111"],
+    "-": ["000", "000", "111", "000", "000"]
 }
 
+# Icônes de la première ligne
+ICONS = {
+    "temperature": [(3, 0), (3, 1), (2, 1), (4, 1)],
+    "humidity": [(3, 0), (2, 1), (4, 1), (2, 2), (3, 3), (4, 2)],
+    "pressure": [(1, 2), (2, 1), (3, 0), (4, 1), (5, 2)],
+    "comfort": [(2, 1), (4, 1), (2, 2), (4, 2)],
+    "feedback": [(2, 1), (4, 1), (1, 2), (5, 2), (2, 3), (4, 3), (3, 4)]
+}
 
 HAPPY = [
     "00000000",
@@ -88,52 +102,86 @@ def get_api_data(endpoint):
     try:
         with urlopen(API_URL + endpoint, timeout=2) as response:
             return json.loads(response.read().decode("utf-8"))
+
     except (URLError, HTTPError, TimeoutError, ValueError, OSError):
         return None
 
 
 def update_sensor_data():
-    global last_sensor_data, last_sensor_update, sensor_connected
+    global last_sensor_data
+    global last_sensor_update, sensor_connected
 
-    if time.time() - last_sensor_update >= 5:
+    now = time.time()
+
+    if now - last_sensor_update >= UPDATE_INTERVAL:
         data = get_api_data("/api/sensors")
 
-        if data is not None:
+        required = ("temperature", "humidity", "pressure", "comfort")
+
+        if isinstance(data, dict) and all(key in data for key in required):
             last_sensor_data = data
             sensor_connected = True
         else:
             sensor_connected = False
 
-        last_sensor_update = time.time()
+        last_sensor_update = now
 
     return last_sensor_data
 
 
 def update_feedback_data():
-    global last_feedback_data, last_feedback_update, feedback_connected
+    global last_feedback_data
+    global last_feedback_update, feedback_connected
 
-    if time.time() - last_feedback_update >= 5:
+    now = time.time()
+
+    if now - last_feedback_update >= UPDATE_INTERVAL:
         data = get_api_data("/api/feedback")
 
-        if data is not None:
+        if isinstance(data, dict):
             last_feedback_data = data
             feedback_connected = True
         else:
             feedback_connected = False
 
-        last_feedback_update = time.time()
+        last_feedback_update = now
 
     return last_feedback_data
 
 
-def draw_number(value, color):
-    text = str(int(round(float(value))))[-2:].zfill(2)
+def draw_icon(name, color):
     pixels = [BLACK] * 64
 
+    for x, y in ICONS[name]:
+        pixels[y * 8 + x] = color
+
+    sense.set_pixels(pixels)
+
+
+def draw_number(value, color, icon):
+    pixels = [BLACK] * 64
+
+    # Icône en haut
+    for x, y in ICONS[icon]:
+        pixels[y * 8 + x] = color
+
+    # Préparation du nombre
+    try:
+        number = int(round(float(value)))
+
+        if number < 0:
+            text = "-" + str(abs(number) % 10)
+        else:
+            text = str(number).zfill(2)[-2:]
+
+    except (ValueError, TypeError):
+        text = "--"
+
+    # Chiffres centrés
     for digit_index, digit in enumerate(text):
-        pattern = DIGITS.get(digit, DIGITS["0"])
+        pattern = DIGITS.get(digit, DIGITS["-"])
         start_x = 1 + digit_index * 4
-        start_y = 1
+        start_y = 2
 
         for y, line in enumerate(pattern):
             for x, pixel in enumerate(line):
@@ -141,7 +189,7 @@ def draw_number(value, color):
                     px = start_x + x
                     py = start_y + y
 
-                    if px < 8 and py < 8:
+                    if py < 7:
                         pixels[py * 8 + px] = color
 
     sense.set_pixels(pixels)
@@ -158,26 +206,32 @@ def draw_smiley(pattern, color):
 
 
 def draw_comfort(value):
-    score = float(value)
+    try:
+        score = float(value)
+    except (ValueError, TypeError):
+        draw_number(None, WHITE, "comfort")
+        return
 
     if score >= 70:
         draw_smiley(HAPPY, GREEN)
     elif score >= 40:
         draw_smiley(NEUTRAL, YELLOW)
     else:
-        draw_smiley(SAD, RED)
+        draw_smiley(SAD, ORANGE)
 
 
 def draw_page_indicator():
     pixels = sense.get_pixels()
 
+    # Cinq points pour les cinq pages
     for x in range(5):
-        pixels[56 + x] = WHITE if x == current_screen else (50, 50, 50)
+        pixels[56 + x] = WHITE if x == current_screen else GREY
 
-    connected = sensor_connected
-
+    # État de connexion
     if current_screen == 4:
         connected = feedback_connected
+    else:
+        connected = sensor_connected
 
     pixels[63] = GREEN if connected else RED
 
@@ -185,42 +239,39 @@ def draw_page_indicator():
 
 
 def show_screen():
-    global pressure_index, feedback_index
-    global last_pressure_animation, last_feedback_animation
-
     data = update_sensor_data()
 
-    if data is None:
-        sense.clear(BLACK)
-        draw_page_indicator()
-        return
-
     if current_screen == 0:
-        draw_number(data["temperature"], ORANGE)
+        if data is not None:
+            draw_number(data["temperature"], ORANGE, "temperature")
+        else:
+            draw_number(None, WHITE, "temperature")
 
     elif current_screen == 1:
-        draw_number(data["humidity"], BLUE)
+        if data is not None:
+            draw_number(data["humidity"], BLUE, "humidity")
+        else:
+            draw_number(None, WHITE, "humidity")
 
     elif current_screen == 2:
-        pressure = int(round(float(data["pressure"])))
-        parts = [pressure // 100, pressure % 100]
+        if data is not None:
+            pressure = int(round(float(data["pressure"])))
 
-        if time.time() - last_pressure_animation >= 2:
-            pressure_index = (pressure_index + 1) % 2
-            last_pressure_animation = time.time()
+            # Pression affichée en deux parties.
+            parts = [pressure // 100, pressure % 100]
 
-        draw_number(parts[pressure_index], PURPLE)
+            draw_number(parts[pressure_index], PURPLE, "pressure")
+        else:
+            draw_number(None, WHITE, "pressure")
 
     elif current_screen == 3:
-        draw_comfort(data["comfort"])
+        if data is not None:
+            draw_comfort(data["comfort"])
+        else:
+            draw_number(None, WHITE, "comfort")
 
     elif current_screen == 4:
         feedback = update_feedback_data()
-
-        if feedback is None:
-            sense.clear(BLACK)
-            draw_page_indicator()
-            return
 
         categories = [
             ("comfortable", GREEN),
@@ -228,46 +279,64 @@ def show_screen():
             ("cold", BLUE)
         ]
 
-        if time.time() - last_feedback_animation >= 2:
-            feedback_index = (feedback_index + 1) % 3
-            last_feedback_animation = time.time()
-
-        category, color = categories[feedback_index]
-        draw_number(feedback.get(category, 0), color)
+        if feedback is not None:
+            category, color = categories[feedback_index]
+            draw_number(feedback.get(category, 0), color, "feedback")
+        else:
+            draw_number(None, WHITE, "feedback")
 
     draw_page_indicator()
 
 
-def main():
+def handle_joystick(event):
     global current_screen
+    global pressure_index, feedback_index
 
-    sense.clear()
+    if event.action != "pressed":
+        return
+
+    if event.direction == "right":
+        current_screen = (current_screen + 1) % 5
+
+    elif event.direction == "left":
+        current_screen = (current_screen - 1) % 5
+
+    elif event.direction == "middle":
+        current_screen = 0
+
+    elif event.direction == "up":
+        if current_screen == 2:
+            pressure_index = (pressure_index + 1) % 2
+
+        elif current_screen == 4:
+            feedback_index = (feedback_index + 1) % 3
+
+    elif event.direction == "down":
+        if current_screen == 2:
+            pressure_index = (pressure_index - 1) % 2
+
+        elif current_screen == 4:
+            feedback_index = (feedback_index - 1) % 3
+
+    else:
+        return
+
     show_screen()
 
+
+def main():
+    sense.clear()
+
+    show_screen()
     last_refresh = time.time()
 
     while True:
         events = sense.stick.get_events()
 
         for event in events:
-            if event.action != "pressed":
-                continue
+            handle_joystick(event)
 
-            if event.direction == "right":
-                current_screen = (current_screen + 1) % 5
-                show_screen()
-                last_refresh = time.time()
-
-            elif event.direction == "left":
-                current_screen = (current_screen - 1) % 5
-                show_screen()
-                last_refresh = time.time()
-
-            elif event.direction == "middle":
-                current_screen = 0
-                show_screen()
-                last_refresh = time.time()
-
+        # Actualisation des données sans changer de page
         if time.time() - last_refresh >= 1:
             show_screen()
             last_refresh = time.time()
@@ -278,5 +347,11 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+
     except KeyboardInterrupt:
         sense.clear()
+        print("Affichage arrêté.")
+
+    except Exception as error:
+        sense.clear()
+        print("Erreur :", error)
