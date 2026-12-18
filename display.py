@@ -245,7 +245,7 @@ def draw_page_indicator():
         if x == current_screen:
             pixels[56 + x] = WHITE
         else:
-            pixels[56 + x] = (40, 40, 40)
+            pixels[56 + x] = (70, 70, 70)
 
     sense.set_pixels(pixels)
 
