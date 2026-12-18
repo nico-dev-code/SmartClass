@@ -238,6 +238,18 @@ def draw_page_indicator():
     sense.set_pixels(pixels)
 
 
+def draw_page_indicator():
+    pixels = sense.get_pixels()
+
+    for x in range(5):
+        if x == current_screen:
+            pixels[56 + x] = WHITE
+        else:
+            pixels[56 + x] = (40, 40, 40)
+
+    sense.set_pixels(pixels)
+
+
 def show_screen():
     data = update_sensor_data()
 
@@ -246,12 +258,14 @@ def show_screen():
             draw_number(data["temperature"], ORANGE, "temperature")
         else:
             draw_number(None, WHITE, "temperature")
+        draw_page_indicator()
 
     elif current_screen == 1:
         if data is not None:
             draw_number(data["humidity"], BLUE, "humidity")
         else:
             draw_number(None, WHITE, "humidity")
+        draw_page_indicator()
 
     elif current_screen == 2:
         if data is not None:
@@ -263,12 +277,15 @@ def show_screen():
             draw_number(parts[pressure_index], PURPLE, "pressure")
         else:
             draw_number(None, WHITE, "pressure")
+        draw_page_indicator()
 
     elif current_screen == 3:
         if data is not None:
             draw_comfort(data["comfort"])
         else:
             draw_number(None, WHITE, "comfort")
+
+        draw_page_indicator()
 
     elif current_screen == 4:
         feedback = update_feedback_data()
@@ -285,7 +302,7 @@ def show_screen():
         else:
             draw_number(None, WHITE, "feedback")
 
-    draw_page_indicator()
+        draw_page_indicator()
 
 
 def handle_joystick(event):
